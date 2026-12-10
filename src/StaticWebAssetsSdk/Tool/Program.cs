@@ -12,7 +12,7 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tool;
 
 internal static class Program
 {
-    private const string ParallelCompressionSwitch = "System.IO.Compression.Brotli.EnableParallelCompression";
+    private const string ToolParallelCompressionSwitch = "System.IO.Compression.Brotli.EnableParallelCompression";
     private const int MinParallelFileSize = 8 * 1024 * 1024;
     private const int ParallelBatchSize = 32 * 1024 * 1024;
 
@@ -66,7 +66,7 @@ internal static class Program
     {
         ConcurrentQueue<int> deferredFiles = null;
         if (compressionLevel == CompressionLevel.SmallestSize &&
-            AppContext.TryGetSwitch(ParallelCompressionSwitch, out bool enabled) && enabled &&
+            AppContext.TryGetSwitch(ToolParallelCompressionSwitch, out bool enabled) && enabled &&
             Environment.Is64BitProcess && Environment.ProcessorCount > 1)
         {
             deferredFiles = new();
@@ -171,7 +171,11 @@ internal static class Program
             using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 deleteTemporaryFile = true;
-                using var compressor = new BrotliStream(stream, CompressionLevel.SmallestSize, leaveOpen: true);
+                using var compressor = new BrotliStream(stream, new BrotliCompressionOptions
+                {
+                    Quality = 11,
+                    MaxDegreeOfParallelism = 4,
+                }, leaveOpen: true);
                 while (remaining > 0)
                 {
                     Span<byte> batch = buffer[..(int)Math.Min(remaining, buffer.Length)];

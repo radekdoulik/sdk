@@ -40,6 +40,35 @@ public sealed class BrotliToolTest : SdkTest
 
     [TestMethod]
     [ArchitectureCondition(Architecture.X64, Architecture.Arm64)]
+    public void OptInParallelizesOnlySingleEligibleFile()
+    {
+        string directory = TestAssetsManager.CreateTestDirectory().Path;
+        string first = CreateInput(directory, "first", 32 * MiB);
+        string second = CreateInput(directory, "second", 8 * MiB + 1);
+
+        CreateCommand(directory, false, [first, second], heapLimit: null, processorCount: 4)
+            .Execute().Should().Pass().And.NotHaveStdOut().And.NotHaveStdErr();
+        byte[] firstSerial = File.ReadAllBytes(first + ".br");
+        byte[] secondSerial = File.ReadAllBytes(second + ".br");
+
+        CreateCommand(directory, null, [first], heapLimit: null, processorCount: 4)
+            .Execute().Should().Pass().And.NotHaveStdOut().And.NotHaveStdErr();
+        File.ReadAllBytes(first + ".br").Should().Equal(firstSerial);
+
+        CreateCommand(directory, true, [first], heapLimit: null, processorCount: 4)
+            .Execute().Should().Pass().And.NotHaveStdOut().And.NotHaveStdErr();
+        Assert.IsFalse(firstSerial.AsSpan().SequenceEqual(File.ReadAllBytes(first + ".br")),
+            "Opting in should change the encoding of this single eligible file.");
+        AssertRoundTrip(first);
+
+        CreateCommand(directory, true, [first, second], heapLimit: null, processorCount: 4)
+            .Execute().Should().Pass().And.NotHaveStdOut().And.NotHaveStdErr();
+        File.ReadAllBytes(first + ".br").Should().Equal(firstSerial);
+        File.ReadAllBytes(second + ".br").Should().Equal(secondSerial);
+    }
+
+    [TestMethod]
+    [ArchitectureCondition(Architecture.X64, Architecture.Arm64)]
     [DataRow(32 * MiB, 1, true)]
     [DataRow(128 * MiB + 1, 1, true)]
     [DataRow(32 * MiB, 2, false)]

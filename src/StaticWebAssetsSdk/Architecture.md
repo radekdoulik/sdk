@@ -470,16 +470,21 @@ The build pipeline is extensible through `GenerateComputedBuildStaticWebAssets` 
 
 Primary assets → gzip and/or brotli compressed variants. Each compressed file becomes an `Alternative` asset with `AssetTraitName=Content-Encoding` and `AssetTraitValue=gzip|br`. Endpoints for compressed variants include `Selectors` for content negotiation and `Vary: Content-Encoding` response headers.
 
-The [Brotli tool](Tool/Program.cs) normally compresses files in parallel. To use parallel
-encoding within a single `SmallestSize` file, enable
-`System.IO.Compression.Brotli.EnableParallelCompression` on the tool's runtime, not
-the published app. The switch is off by default. On a 64-bit host with multiple
-processors, exactly one seekable file of at least 8 MiB uses this path.
+The [Brotli tool](Tool/Program.cs) normally compresses multiple files in parallel,
+using serial encoding within each file. The prototype keeps the existing
+`System.IO.Compression.Brotli.EnableParallelCompression` AppContext key as a tool-only
+rollout switch, off by default. Set it in the tool's runtime configuration, not the
+published app's. The runtime itself does not use this switch.
+
+At `SmallestSize`, on a 64-bit host with multiple processors, the tool uses the batch
+path if exactly one seekable input is at least 8 MiB. It passes
+`BrotliCompressionOptions` to `BrotliStream` with quality 11, the default window of 22,
+and a parallelism cap of 4. This requires a targeting pack that exposes the option
+and a matching runtime that implements it.
 
 The tool feeds `BrotliStream` through one reusable buffer of at most 32 MiB, with no
-total-file cap. It falls back to ordinary streaming if the buffer cannot be rented.
-An older runtime encodes the same writes serially. The tool replaces the destination
-only after it finishes and closes the temporary output.
+total-file cap. It falls back to ordinary streaming if the buffer cannot be rented
+and replaces the destination only after it finishes and closes the temporary output.
 
 ### Embedded Assets (`Microsoft.NET.Sdk.StaticWebAssets.EmbeddedAssets.targets`)
 
