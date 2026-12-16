@@ -204,20 +204,20 @@ internal static class Program
                 }
             }
         }
+    }
 
-        private static BrotliCompressionOptions CreateParallelCompressionOptions()
+    private static BrotliCompressionOptions CreateParallelCompressionOptions()
+    {
+        var options = new BrotliCompressionOptions { Quality = 11 };
+        var property = typeof(BrotliCompressionOptions).GetProperty("MaxDegreeOfParallelism");
+        if (property is null || property.PropertyType != typeof(int) || !property.CanWrite)
         {
-            var options = new BrotliCompressionOptions { Quality = 11 };
-            var property = typeof(BrotliCompressionOptions).GetProperty("MaxDegreeOfParallelism");
-            if (property is null || property.PropertyType != typeof(int) || !property.CanWrite)
-            {
-                throw new MissingMemberException(
-                    typeof(BrotliCompressionOptions).FullName,
-                    "MaxDegreeOfParallelism");
-            }
-
-            property.SetValue(options, 4);
-            return options;
+            throw new MissingMemberException(
+                typeof(BrotliCompressionOptions).FullName,
+                "MaxDegreeOfParallelism");
         }
+
+        property.SetValue(options, 4);
+        return options;
     }
 }
