@@ -171,11 +171,7 @@ internal static class Program
             using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 deleteTemporaryFile = true;
-                using var compressor = new BrotliStream(stream, new BrotliCompressionOptions
-                {
-                    Quality = 11,
-                    MaxDegreeOfParallelism = 4,
-                }, leaveOpen: true);
+                using var compressor = new BrotliStream(stream, CreateParallelCompressionOptions(), leaveOpen: true);
                 while (remaining > 0)
                 {
                     Span<byte> batch = buffer[..(int)Math.Min(remaining, buffer.Length)];
@@ -207,6 +203,21 @@ internal static class Program
                     Console.Error.WriteLine($"Error deleting temporary Brotli output '{temporaryPath}': {ex.Message}");
                 }
             }
+        }
+
+        private static BrotliCompressionOptions CreateParallelCompressionOptions()
+        {
+            var options = new BrotliCompressionOptions { Quality = 11 };
+            var property = typeof(BrotliCompressionOptions).GetProperty("MaxDegreeOfParallelism");
+            if (property is null || property.PropertyType != typeof(int) || !property.CanWrite)
+            {
+                throw new MissingMemberException(
+                    typeof(BrotliCompressionOptions).FullName,
+                    "MaxDegreeOfParallelism");
+            }
+
+            property.SetValue(options, 4);
+            return options;
         }
     }
 }
